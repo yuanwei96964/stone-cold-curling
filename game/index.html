@@ -64,6 +64,10 @@
   .rowlabel { font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:#8fb8dd; align-self:center; }
   .how { max-width:470px; margin-top:14px; font-size:13.5px; line-height:1.65; color:#b9d6f2; text-align:center; }
   .how b { color:#fff; }
+  body.scene .how{display:none} body.scene{padding-top:8px} body.scene h1{font-size:34px}
+  body.scene .sub{margin-bottom:7px} body.scene #scoreboard{margin-bottom:6px}
+  body.scene .card .value{font-size:32px} body.scene #status{font-size:18px}
+  body.scene #objective{font-size:14px;color:#ffd23f}
 </style>
 </head>
 <body>
@@ -111,9 +115,9 @@ Closest to the button scores. 🔨 = hammer (last stone). Beat the skip over 5 e
 "use strict";
 const cv = document.getElementById("game"), ctx = cv.getContext("2d");
 const W = 460, H = 720;
-const HOUSE = { x: W/2, y: 150, r: [108, 74, 40, 13] };
+const HOUSE = { x: W/2, y: 158, r: [122, 84, 46, 15] };
 const START = { x: W/2, y: 640 };
-const STONE_R = 17, PER_END = 4, ENDS = 5;
+const STONE_R = 20, PER_END = 4, ENDS = 5;
 const FRICTION = 150, SWEEP_FRICTION = 85, WALL = 26;
 const HOG_Y = HOUSE.y + HOUSE.r[0] + 52;
 
@@ -338,6 +342,13 @@ function burst(x, y, n, color, speed){
     particles.push({ x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 30, life:.5+Math.random()*.5, t:0, color, r:1.5+Math.random()*2.5 }); }
 }
 function step(dt){
+  if (params.get("scene")) { // frozen staged render: particles/toast/confetti only
+    for (const p of particles){ p.t += dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 160*dt; }
+    particles = particles.filter(p => p.t < p.life);
+    if (toast) toast.t = Math.min(toast.t + dt, .5);
+    for (const c of confetti){ c.y += c.vy*dt*.4; c.rot += c.vr*dt*.4; }
+    return;
+  }
   // slow-mo drama when a stone creeps into the house
   let scale = 1;
   for (const s of stones) if (s.moving && dist(s,HOUSE) < HOUSE.r[0]+46 && Math.hypot(s.vx,s.vy) < 200) scale = .55;
@@ -489,6 +500,18 @@ function drawIce(){
   const g = ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,"#eef8ff"); g.addColorStop(.45,"#d9eefd"); g.addColorStop(1,"#bfe0fa");
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // arena stands: crowd tiers + floodlights (density for screenshots)
+  for(let tier=0;tier<3;tier++){ const y0=tier*13;
+    ctx.fillStyle=["#123a66","#17497e","#1d5896"][tier]; ctx.fillRect(0,y0,W,13);
+    for(let i=0;i<64;i++){ const cx=(i*37+tier*19)%W, cy=y0+4+((i*13+tier*7)%7);
+      ctx.fillStyle=["#ffd9a0","#ff8a8a","#8ec9ff","#fff","#f5c542"][(i+tier)%5];
+      ctx.beginPath(); ctx.arc(cx,cy,2.6,0,6.29); ctx.fill(); } }
+  ctx.fillStyle="rgba(245,197,66,.95)"; ctx.font="900 13px system-ui"; ctx.textAlign="center";
+  ctx.fillText("★ CHAMPIONSHIP FINAL ★", W/2, 52);
+  for(const fx of [52,W-52]){ const lg=ctx.createRadialGradient(fx,58,2,fx,58,90);
+    lg.addColorStop(0,"rgba(255,255,220,.85)"); lg.addColorStop(1,"rgba(255,255,220,0)");
+    ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(fx,58,90,0,6.29); ctx.fill();
+    ctx.fillStyle="#fffbe8"; ctx.beginPath(); ctx.arc(fx,58,7,0,6.29); ctx.fill(); }
   // arena glow reflection at top
   const rg = ctx.createRadialGradient(HOUSE.x,HOUSE.y,10,HOUSE.x,HOUSE.y,240);
   rg.addColorStop(0,"rgba(255,255,255,.55)"); rg.addColorStop(1,"rgba(255,255,255,0)");
@@ -513,8 +536,11 @@ function drawIce(){
     const bg = ctx.createLinearGradient(x,0,x+WALL,0);
     bg.addColorStop(0,"#5b97cf"); bg.addColorStop(.5,"#a8d2f5"); bg.addColorStop(1,"#5b97cf");
     ctx.fillStyle = bg; ctx.fillRect(x,0,WALL,H);
-    ctx.fillStyle = "rgba(245,197,66,.85)";
-    for (let y=60;y<H;y+=150) ctx.fillRect(x+3,y,WALL-6,26);
+    ctx.fillStyle = "rgba(245,197,66,.92)";
+    for (let y=80;y<H;y+=132) ctx.fillRect(x+2,y,WALL-4,34);
+    ctx.save(); ctx.translate(x+WALL/2,H/2); ctx.rotate(-Math.PI/2);
+    ctx.fillStyle="rgba(255,255,255,.92)"; ctx.font="900 15px system-ui"; ctx.textAlign="center";
+    ctx.fillText("STONE COLD  ★  CHAMPIONSHIP CURLING  ★  STONE COLD",0,5); ctx.restore();
   }
   ctx.strokeStyle = "rgba(40,110,190,.35)"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke();
@@ -608,6 +634,36 @@ function drawMeasure(){
     }
   }
 }
+function drawCurler(x,y,color,flip,lean){
+  ctx.save(); ctx.translate(x,y); ctx.scale(flip*1.35,1.35); ctx.rotate(lean||0);
+  ctx.fillStyle="rgba(15,45,80,.30)"; ctx.beginPath(); ctx.ellipse(0,34,20,6,0,0,6.29); ctx.fill();
+  ctx.strokeStyle="#1c2f45"; ctx.lineWidth=7; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(0,8); ctx.lineTo(-11,32); ctx.moveTo(0,8); ctx.lineTo(13,30); ctx.stroke(); // legs
+  ctx.strokeStyle=color; ctx.lineWidth=11;
+  ctx.beginPath(); ctx.moveTo(0,-16); ctx.lineTo(2,10); ctx.stroke(); // torso
+  ctx.strokeStyle="#f2c49b"; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(1,-10); ctx.lineTo(20,8); ctx.stroke(); // arm to broom
+  ctx.strokeStyle="#8a5a2b"; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(20,8); ctx.lineTo(30,34); ctx.stroke();
+  ctx.fillStyle="#f5c542"; ctx.fillRect(21,32,19,7); // brush head
+  ctx.fillStyle="#f2c49b"; ctx.beginPath(); ctx.arc(0,-26,10,0,6.29); ctx.fill(); // head
+  ctx.fillStyle=color; ctx.beginPath(); ctx.arc(0,-30,10,Math.PI,0); ctx.fill(); // cap
+  ctx.fillRect(4,-32,13,4);
+  ctx.restore();
+}
+function drawEventBanner(){
+  let t=null,sub=null;
+  if(phase==="aim"&&called==="takeout"){t="💥 TAKEOUT CALLED ★★";sub="KNOCK BLUE OFF THE BUTTON";}
+  else if(phase==="slide"&&sweeping){t="🧹 SWEEP! SWEEP!";sub="FINAL END · DRAW FOR THE WIN";}
+  
+  if(!t) return;
+  ctx.save();
+  ctx.fillStyle="rgba(6,24,44,.88)"; ctx.beginPath(); ctx.roundRect(W/2-178,428,356,54,16); ctx.fill();
+  ctx.strokeStyle="#f5c542"; ctx.lineWidth=2.5; ctx.stroke();
+  ctx.fillStyle="#ffd23f"; ctx.font="900 24px system-ui"; ctx.textAlign="center"; ctx.fillText(t,W/2,456);
+  ctx.fillStyle="#fff"; ctx.font="800 12px system-ui"; ctx.fillText(sub,W/2,474);
+  ctx.restore();
+}
 function draw(){
   ctx.fillStyle = "#d9eefd"; ctx.fillRect(0,0,W,H);
   ctx.save();
@@ -617,6 +673,11 @@ function draw(){
   for (const s of stones) drawStone(s,false);
   if (phase === "aim" && turn === "red") drawStone({x:START.x,y:START.y,color:"red",spin:0}, !!drag);
   drawAim(); drawMeasure();
+  // athletes: thrower at hack, sweepers beside a sliding red stone
+  if(phase==="aim") drawCurler(START.x-58,START.y-6,"#c81e1e",1,-.18);
+  const mv=stones.find(s=>s.moving&&s.color==="red");
+  if(mv){ drawCurler(mv.x-46,mv.y-34,"#c81e1e",1,.22); drawCurler(mv.x+46,mv.y-30,"#e23b3b",-1,.22); }
+  drawEventBanner();
   for (const p of particles){
     ctx.globalAlpha = Math.max(0, 1 - p.t/p.life);
     ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29); ctx.fill();
@@ -634,7 +695,7 @@ function draw(){
   if (toast){
     const a = toast.t < .18 ? toast.t/.18 : toast.t > 1.7 ? Math.max(0,(2.1-toast.t)/.4) : 1;
     ctx.globalAlpha = a;
-    ctx.font = "900 25px system-ui"; ctx.textAlign = "center";
+    ctx.font = "900 34px system-ui"; ctx.textAlign = "center";
     ctx.lineWidth = 6; ctx.strokeStyle = "rgba(4,20,40,.85)";
     const ty = 330 - Math.min(26, toast.t*30);
     ctx.strokeText(toast.text, W/2, ty);
@@ -727,8 +788,10 @@ function stage(scene){
   if (scene === "aim"){
     score = { red:2, blue:1 }; end = 3; hammer = "blue"; stylePts = 3;
     endScores = [{red:2,blue:0},{red:0,blue:1}];
-    put("blue", HOUSE.x+34, HOUSE.y-16, .6); put("red", HOUSE.x-52, HOUSE.y+30, 1.4);
+    put("blue", HOUSE.x+18, HOUSE.y-10, .6); put("red", HOUSE.x-52, HOUSE.y+30, 1.4);
     put("blue", HOUSE.x-14, HOUSE.y+64, 2.2); put("red", HOUSE.x+72, HOUSE.y+44, .3);
+    put("blue", HOUSE.x-78, HOUSE.y-38, 1.0); put("red", HOUSE.x+86, HOUSE.y-44, 2.6);
+    put("blue", HOUSE.x+4, HOUSE.y+96, .4);
     thrown = { red:2, blue:2 }; turn = "red"; phase = "aim"; called = "takeout";
     drag = { start:{x:START.x,y:START.y}, cur:{x:START.x-38, y:START.y+176} };
     document.getElementById("power").style.width = "76%";
@@ -741,7 +804,7 @@ function stage(scene){
     put("red", HOUSE.x+58, HOUSE.y+40, .2); put("blue", HOUSE.x+6, HOUSE.y-58, 2.7);
     put("red", HOUSE.x-74, HOUSE.y-30, 1.1); put("blue", HOUSE.x-24, HOUSE.y+78, .5);
     put("red", HOUSE.x+88, HOUSE.y-52, 2.0); put("blue", HOUSE.x+44, HOUSE.y+86, 1.5);
-    thrown = { red:4, blue:4 }; turn = "red"; houseCam = true; cam.scale = 1.85;
+    thrown = { red:4, blue:4 }; turn = "red"; houseCam = true; cam.scale = 1.62; cam.tx = W/2 - HOUSE.x*cam.scale; cam.ty = 330 - HOUSE.y*cam.scale;
     startMeasure(); measureT = 1.4;
     setStatus("📏 Caliper measure…"); setObjective("End 4 · closest stone takes it");
   } else if (scene === "sweep"){
@@ -749,9 +812,11 @@ function stage(scene){
     endScores = [{red:2,blue:0},{red:0,blue:2},{red:0,blue:0},{red:0,blue:0}];
     put("blue", HOUSE.x+26, HOUSE.y+6, .9); put("red", HOUSE.x-48, HOUSE.y+38, 1.7);
     put("blue", HOUSE.x-8, HOUSE.y-52, 2.4); put("red", HOUSE.x+70, HOUSE.y+58, .4);
-    stones.push({ x:HOUSE.x-30, y:392, vx:26, vy:-238, curl:.5, color:"red", moving:true, spin:2.1 });
-    for (let i=0;i<46;i++) trails.push({ x:HOUSE.x-30+(Math.random()-.5)*20 - i*.55, y:404+i*5.4, t:Math.random()*.5, life:1.4 });
-    burst(HOUSE.x-30, 378, 26, "rgba(190,230,255,.95)", 80);
+    stones.push({ x:HOUSE.x-34, y:330, vx:30, vy:-252, curl:.5, color:"red", moving:true, spin:2.1 });
+    put("blue", HOUSE.x-6, HOUSE.y+118, 1.2); put("red", HOUSE.x-92, HOUSE.y+70, .8);
+    for (let i=0;i<64;i++) trails.push({ x:HOUSE.x-34+(Math.random()-.5)*24 - i*.45, y:344+i*5.2, t:Math.random()*.5, life:1.4 });
+    burst(HOUSE.x-34, 314, 42, "rgba(190,230,255,.95)", 110);
+    showToast("💥 TAKEOUT!", "#ffd23f");
     thrown = { red:4, blue:3 }; turn = "red"; phase = "slide"; sweeping = true; called = "draw";
     setStatus("Sliding… hold to sweep 🧹");
     setObjective("Final end · Draw called ★ · hammer: you 🔨");
@@ -776,7 +841,7 @@ function stage(scene){
 
 newMatch();
 const scene = params.get("scene");
-if (scene) stage(scene);
+if (scene){ document.body.classList.add("scene"); stage(scene); }
 requestAnimationFrame(frame);
 </script>
 </body>
